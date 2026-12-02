@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 echo "=========================================================="
 echo "          🚀 Launching Mini-Dokploy PaaS Stack           "
@@ -8,14 +8,7 @@ echo "=========================================================="
 NETWORK_NAME="mini-dokploy-net"
 STACK_NAME="mini-dokploy"
 
-# Ensure data directory exists
 mkdir -p ./data ./build_workspace
-
-# Seed SQLite database if new
-if [ ! -f "./data/mini-dokploy.db" ]; then
-  echo "Initializing SQLite database with default credentials..."
-  npx tsx scripts/seed.ts || true
-fi
 
 # Check Docker availability
 if command -v docker &> /dev/null; then
@@ -32,10 +25,24 @@ if command -v docker &> /dev/null; then
     docker network create --driver overlay --attachable "$NETWORK_NAME"
   fi
 
-  echo "[3/4] Building Mini-Dokploy Docker Image..."
+  echo "[3/5] Building Mini-Dokploy Docker Image..."
   docker build -t mini-dokploy:latest .
 
-  echo "[4/4] Deploying Stack via Docker Stack Deploy..."
+  echo "[4/5] Creating the initial administrator if this is a fresh install..."
+  DATA_VOLUME="${STACK_NAME}_mini-dokploy-data"
+  if [ ! -f ./.env ]; then
+    echo "A .env file is required for Docker mode. Copy .env.example to .env and set the bootstrap account credentials."
+    exit 1
+  fi
+  BOOTSTRAP_ENV_ARGS=(--env-file ./.env)
+  docker volume create "$DATA_VOLUME" >/dev/null
+  docker run --rm \
+    --volume "$DATA_VOLUME:/data" \
+    "${BOOTSTRAP_ENV_ARGS[@]}" \
+    --env DATABASE_URL=/data/mini-dokploy.db \
+    mini-dokploy:latest npx tsx scripts/seed.ts
+
+  echo "[5/5] Deploying Stack via Docker Stack Deploy..."
   docker stack deploy -c docker-compose.swarm.yml "$STACK_NAME"
 
   echo ""
@@ -44,19 +51,18 @@ if command -v docker &> /dev/null; then
   echo "=========================================================="
   echo "  • Control Plane:     http://localhost:3000"
   echo "  • Traefik Ingress:   http://mini-dokploy.127.0.0.1.sslip.io"
-  echo "  • Traefik Dashboard: http://localhost:8080"
-  echo "  • Demo Account:      admin@dokploy.local / dokploy123"
   echo "=========================================================="
   echo ""
   echo "To view service status:  docker stack services $STACK_NAME"
   echo "To view live logs:       docker service logs -f ${STACK_NAME}_mini-dokploy"
 else
+  echo "Creating the initial administrator if this is a fresh install..."
+  npx tsx --import dotenv/config scripts/seed.ts
   echo ""
   echo "⚠️  Docker daemon not detected in PATH on this host."
   echo "Starting Mini-Dokploy in Local Development Mode with Swarm Simulation..."
   echo ""
   echo "  • Control Plane: http://localhost:3000"
-  echo "  • Demo Account:  admin@dokploy.local / dokploy123"
   if [ ! -d ".next" ] || [ ! -f "dist/server.cjs" ]; then
     echo "Compiling Next.js application & server bundles..."
     npm run build

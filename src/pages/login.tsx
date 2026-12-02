@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { trpc } from "../utils/trpc";
-import { Layers, ArrowRight, KeyRound } from "lucide-react";
+import { Layers, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,11 +20,6 @@ export default function LoginPage() {
       setErrorMsg(err.message);
     },
   });
-
-  const handleFillDemo = () => {
-    setEmail("admin@dokploy.local");
-    setPassword("dokploy123");
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,17 +82,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Quick Demo Autofill */}
           <div className="mt-6 pt-6 border-t border-slate-800/80">
-            <button
-              type="button"
-              onClick={handleFillDemo}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-blue-400" />
-              Fill Demo Credentials (admin@dokploy.local)
-            </button>
-
             <div className="mt-4 text-center">
               <span className="text-xs text-slate-500">Don't have an account? </span>
               <Link href="/register" className="text-xs font-semibold text-blue-400 hover:underline">

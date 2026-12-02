@@ -13,8 +13,6 @@ services:
   traefik:
     image: traefik:v3.1
     command:
-      - "--api.dashboard=true"
-      - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.swarmmode=true"
       - "--providers.docker.exposedbydefault=false"
@@ -24,9 +22,6 @@ services:
     ports:
       - target: 80
         published: 80
-        mode: host
-      - target: 8080
-        published: 8080
         mode: host
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -1,33 +1,31 @@
-import { db } from "../src/server/db";
-import { users } from "../src/server/db/schema";
-import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { bootstrapAdmin, rotateLegacyAdmin } from "../src/server/auth/bootstrap";
 
 async function main() {
-  console.log("Seeding database...");
-  const adminEmail = "admin@dokploy.local";
-  const existing = db.select().from(users).where(eq(users.email, adminEmail)).get();
+  const credentials = {
+    email: process.env.BOOTSTRAP_ADMIN_EMAIL,
+    password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+  };
 
-  if (!existing) {
-    const passwordHash = await bcrypt.hash("dokploy123", 10);
-    db.insert(users)
-      .values({
-        id: "usr_admin_default",
-        email: adminEmail,
-        passwordHash,
-        role: "admin",
-        createdAt: new Date(),
-      })
-      .run();
-    console.log(`Created default user: ${adminEmail} (password: dokploy123)`);
-  } else {
-    console.log(`User ${adminEmail} already exists.`);
+  if (process.env.ROTATE_LEGACY_ADMIN === "true") {
+    const rotated = await rotateLegacyAdmin(credentials);
+    console.log(
+      rotated
+        ? "Updated the legacy administrator account and revoked its sessions."
+        : "No legacy administrator account was found."
+    );
+    return;
   }
 
-  console.log("Seeding finished successfully.");
+  const created = await bootstrapAdmin(credentials);
+
+  if (created) {
+    console.log("Created the initial administrator account.");
+  } else {
+    console.log("An account already exists; bootstrap was skipped.");
+  }
 }
 
-main().catch((err) => {
-  console.error("Seeding error:", err);
-  process.exit(1);
+main().catch((error: unknown) => {
+  console.error("Administrator bootstrap failed:", error instanceof Error ? error.message : "Unknown error");
+  process.exitCode = 1;
 });

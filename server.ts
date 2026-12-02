@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { createServer } from "http";
 import { parse } from "url";
 import next from "next";
@@ -14,6 +15,14 @@ async function startServer() {
 
     // Initialize database schema and websocket services after Next.js isolate boots
     await import("./src/server/db");
+    const { bootstrapAdmin } = await import("./src/server/auth/bootstrap");
+    const createdAdmin = await bootstrapAdmin({
+      email: process.env.BOOTSTRAP_ADMIN_EMAIL,
+      password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+    });
+    if (createdAdmin) {
+      console.log("Created the initial administrator account.");
+    }
     const { setupWebSocketServer } = await import("./src/server/websocket/server");
 
     const server = createServer(async (req, res) => {

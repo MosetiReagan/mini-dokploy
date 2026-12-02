@@ -9,15 +9,17 @@ A lightweight, self-hosted PaaS control plane built with **TypeScript**, **Next.
 Bring the entire stack up (Docker Swarm, Traefik, SQLite database, Control Plane) with a single command:
 
 ```bash
+cp .env.example .env
+chmod 600 .env
+# Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD in .env before first start.
 ./up.sh
 ```
 
 ### Access Endpoints
 - **Control Plane UI**: [http://localhost:3000](http://localhost:3000) (or [http://mini-dokploy.127.0.0.1.sslip.io](http://mini-dokploy.127.0.0.1.sslip.io))
-- **Traefik Dashboard**: [http://localhost:8080](http://localhost:8080)
-- **Default Admin Account**:
-  - **Email**: `admin@dokploy.local`
-  - **Password**: `dokploy123`
+- **Initial administrator**: The first account is created from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`; there are no default credentials. Use a unique password with at least 12 characters. The bootstrap password is read during setup and is not passed to the running service.
+
+For an existing installation that still has the old demo administrator, set `ROTATE_LEGACY_ADMIN=true` and provide the new email and password in `.env`, then run `./up.sh` once. The migration updates that account and revokes its sessions. Set `ROTATE_LEGACY_ADMIN=false` and remove the bootstrap password from `.env` after the migration. If the account was exposed to an untrusted network, also review deployment history and rotate any other credentials that may have been accessible.
 
 ---
 
