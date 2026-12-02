@@ -1,4 +1,4 @@
-# Mini-Dokploy — Production-Grade Take-Home Architecture
+# Mini-Dokploy
 
 A lightweight, self-hosted PaaS control plane built with **TypeScript**, **Next.js (Pages Router)**, **tRPC**, **Drizzle ORM + SQLite**, and orchestrating **Docker Swarm services** with automated **Traefik ingress routing** on local `sslip.io` subdomains.
 
@@ -156,8 +156,9 @@ In engineering senior platforms, knowing **when to use AI** and **when to apply 
   - Traefik Swarm provider requires specific label namespaces (`traefik.docker.network`, `traefik.http.routers.<app>.rule`, `traefik.http.services.<app>.loadbalancer.server.port`). Generic AI suggestions often produce v1 or non-swarm labels which fail silently.
 - **Security Boundaries & Path Traversal Mitigations**:
   - Crafting the path traversal validation (`validateDockerfilePath`) and replacing shell-interpolated `exec` with parameterized `execFile` to eliminate command injection vulnerabilities.
-- **Production Resilience & Fallback Mechanics**:
-  - Engineering the mock/simulation fallback in `DockerService` so the entire control plane and test harness run reliably on developer workstations without failing if the local Docker daemon is not active.
+- **Deployment failure handling**:
+  - Failed Git clones, missing or escaped Dockerfiles, failed image builds, and unavailable Docker/Swarm stop the pipeline and mark the deployment failed. The control plane can run without Docker for UI development, but does not simulate successful deployments. Legacy simulated service IDs report an error and require a fresh deployment.
+  - A successful Swarm API request confirms service submission, not task readiness or a healthy ingress route. Inspect the actual tasks and application before sending traffic.
 
 ---
 
@@ -173,4 +174,6 @@ Suite covers:
 - **`tests/docker.service.test.ts`**: Verifies Traefik label generation, custom label merging, and subdomain slug sanitization.
 - **`tests/db.test.ts`**: Verifies SQLite WAL mode, password hashing, session tokens, and multi-tenant data isolation.
 - **`tests/build.service.test.ts`**: Verifies path traversal defense and security invariants.
-- **`tests/trpc.test.ts`**: Verifies end-to-end tRPC procedure execution (register, login, deploy, list).
+- **`tests/trpc.test.ts`**: Verifies registration policy, tenant procedures, and logout session revocation.
+- **`tests/build.failure.test.ts`**: Verifies clone, Dockerfile, and Docker build failures prevent service creation; uses local fixture executables rather than network repositories.
+- **`tests/websocket.test.ts`**: Verifies session authentication, origin checks, deployment ownership, and revoked-session log access.

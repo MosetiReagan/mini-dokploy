@@ -111,17 +111,10 @@ export class DockerService {
     const swarmState = await this.checkSwarmStatus();
 
     if (!swarmState.active) {
-      await logService.emitLog(
-        options.deploymentId,
-        `[Docker Swarm] Daemon not detected locally. Simulating Swarm Service create for '${serviceName}'.`,
-        "warn"
-      );
-      await logService.emitLog(
-        options.deploymentId,
-        `[Traefik Ingress] Registered Traefik Host router for '${options.subdomain}' -> port ${options.exposedPort}`,
-        "success"
-      );
-      return `mock-srv-${serviceName}`;
+      throw new Error("Docker daemon is unavailable; no service was created.");
+    }
+    if (!swarmState.swarmActive) {
+      throw new Error("Docker Swarm is not active; no service was created.");
     }
 
     try {
@@ -168,7 +161,8 @@ export class DockerService {
       };
 
       const service = await this.docker.createService(serviceSpec);
-      const serviceId = (service as any).id || (service as any).ID || serviceName;
+      const serviceId = (service as any).id || (service as any).ID;
+      if (!serviceId) throw new Error("Docker did not return a service ID.");
 
       await logService.emitLog(
         options.deploymentId,
@@ -177,7 +171,7 @@ export class DockerService {
       );
       await logService.emitLog(
         options.deploymentId,
-        `[Traefik Ingress] Subdomain route verified: http://${options.subdomain}`,
+        `[Traefik Ingress] Routing labels submitted for http://${options.subdomain}`,
         "success"
       );
 
@@ -200,12 +194,7 @@ export class DockerService {
     options: CreateServiceOptions
   ): Promise<void> {
     if (serviceId.startsWith("mock-srv-")) {
-      await logService.emitLog(
-        options.deploymentId,
-        `[Docker Swarm] Simulated Swarm Service update with new image '${options.imageTag}'.`,
-        "success"
-      );
-      return;
+      throw new Error("Legacy simulated service has no Docker workload. Create a new deployment.");
     }
 
     try {
@@ -267,13 +256,7 @@ export class DockerService {
    */
   public async getServiceDetails(serviceId: string): Promise<any> {
     if (serviceId.startsWith("mock-srv-")) {
-      return {
-        id: serviceId,
-        mock: true,
-        replicas: 1,
-        updateStatus: "completed",
-        tasks: [{ id: "mock-task-1", state: "running", desiredState: "running" }],
-      };
+      return { id: serviceId, error: "Legacy simulated service has no Docker workload. Create a new deployment." };
     }
 
     try {

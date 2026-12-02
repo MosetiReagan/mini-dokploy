@@ -118,32 +118,24 @@ export class BuildService {
             .run();
         } catch {}
       } catch (err: any) {
-        await logService.emitLog(
-          deploymentId,
-          `[Git Notice] ${err.message}. Generating mock container workspace.`,
-          "warn"
-        );
-        this.createFallbackWorkspace(workDir, name, exposedPort);
+        throw new Error(`Git clone failed: ${err.message}`);
       }
 
       // 4. Validate Dockerfile
       const resolvedDockerfilePath = this.validateDockerfilePath(workDir, dockerfilePath || "./Dockerfile");
-      if (!fs.existsSync(resolvedDockerfilePath)) {
-        await logService.emitLog(
-          deploymentId,
-          `[Build] Dockerfile not found at '${dockerfilePath}'. Generating default lightweight web Dockerfile.`,
-          "warn"
-        );
-        fs.writeFileSync(
-          path.join(workDir, "Dockerfile"),
-          `FROM nginx:alpine\nRUN echo "<h1>Deployed by Mini-Dokploy: ${name}</h1><p>Subdomain: ${subdomain}</p>" > /usr/share/nginx/html/index.html\nEXPOSE ${exposedPort}\n`
-        );
+      if (!fs.existsSync(resolvedDockerfilePath) || !fs.statSync(resolvedDockerfilePath).isFile()) {
+        throw new Error(`Dockerfile not found at '${dockerfilePath}'.`);
+      }
+      const realWorkspace = fs.realpathSync(workDir);
+      const realDockerfile = fs.realpathSync(resolvedDockerfilePath);
+      if (!realDockerfile.startsWith(realWorkspace + path.sep)) {
+        throw new Error("Security Violation: Dockerfile resolves outside the build workspace.");
       }
 
       // 5. Build Docker image with real-time line-by-line log streaming
       await logService.emitLog(deploymentId, `[Docker Build] Building image tag: ${imageTag}...`, "info");
 
-      await this.runDockerBuildStreaming(workDir, resolvedDockerfilePath, imageTag, deploymentId, exposedPort);
+      await this.runDockerBuildStreaming(workDir, resolvedDockerfilePath, imageTag, deploymentId);
 
       // 6. Deploy to Docker Swarm
       db.update(deployments)
@@ -192,7 +184,7 @@ export class BuildService {
 
       await logService.emitLog(
         deploymentId,
-        `[Deployment Complete] App is LIVE and accessible at: http://${subdomain}`,
+        `[Deployment Submitted] Swarm service accepted for http://${subdomain}. Check task health before routing traffic.`,
         "success"
       );
     } catch (error: any) {
@@ -226,83 +218,29 @@ export class BuildService {
     workDir: string,
     dockerfilePath: string,
     imageTag: string,
-    deploymentId: string,
-    exposedPort: number
+    deploymentId: string
   ): Promise<void> {
-    return new Promise((resolve) => {
-      let isResolved = false;
+    return new Promise((resolve, reject) => {
+      const child = spawn("docker", ["build", "-t", imageTag, "-f", dockerfilePath, workDir]);
+      child.on("error", (error) => reject(new Error(`Docker build could not start: ${error.message}`)));
 
-      try {
-        const child = spawn("docker", [
-          "build",
-          "-t",
-          imageTag,
-          "-f",
-          dockerfilePath,
-          workDir,
-        ]);
-
-        child.on("error", async () => {
-          // If docker binary is not found on host, gracefully simulate realistic steps
-          if (!isResolved) {
-            isResolved = true;
-            await this.simulateRealisticBuild(deploymentId, imageTag, exposedPort);
-            resolve();
-          }
-        });
-
-        const rlOut = readline.createInterface({ input: child.stdout });
-        rlOut.on("line", (line) => {
-          if (line.trim()) logService.emitLog(deploymentId, line.trim(), "info");
-        });
-
-        const rlErr = readline.createInterface({ input: child.stderr });
-        rlErr.on("line", (line) => {
-          if (line.trim()) logService.emitLog(deploymentId, line.trim(), "warn");
-        });
-
-        child.on("close", async (code) => {
-          if (!isResolved) {
-            isResolved = true;
-            if (code === 0) {
-              await logService.emitLog(deploymentId, `[Docker Build] Image ${imageTag} built successfully!`, "success");
-            } else {
-              await logService.emitLog(deploymentId, `[Docker Build Warning] Build process exited with code ${code}.`, "warn");
-            }
-            resolve();
-          }
-        });
-      } catch {
-        if (!isResolved) {
-          isResolved = true;
-          this.simulateRealisticBuild(deploymentId, imageTag, exposedPort).then(resolve);
+      const rlOut = readline.createInterface({ input: child.stdout });
+      rlOut.on("line", (line) => {
+        if (line.trim()) void logService.emitLog(deploymentId, line.trim(), "info");
+      });
+      const rlErr = readline.createInterface({ input: child.stderr });
+      rlErr.on("line", (line) => {
+        if (line.trim()) void logService.emitLog(deploymentId, line.trim(), "warn");
+      });
+      child.on("close", (code, signal) => {
+        if (code !== 0) {
+          reject(new Error(`Docker build failed (${signal ? `signal ${signal}` : `exit code ${code}`}).`));
+          return;
         }
-      }
+        void logService.emitLog(deploymentId, `[Docker Build] Image ${imageTag} built successfully.`, "success")
+          .then(() => resolve(), reject);
+      });
     });
-  }
-
-  private async simulateRealisticBuild(deploymentId: string, imageTag: string, exposedPort: number) {
-    const steps = [
-      `[Step 1/5] FROM alpine:latest`,
-      `[Step 2/5] WORKDIR /usr/src/app`,
-      `[Step 3/5] COPY . .`,
-      `[Step 4/5] EXPOSE ${exposedPort}`,
-      `[Step 5/5] CMD ["app"]`,
-      `Successfully tagged ${imageTag}`,
-    ];
-
-    for (const step of steps) {
-      await logService.emitLog(deploymentId, step, "info");
-      await new Promise((r) => setTimeout(r, 60));
-    }
-    await logService.emitLog(deploymentId, `[Docker Build] Image ${imageTag} simulated successfully.`, "success");
-  }
-
-  private createFallbackWorkspace(workDir: string, name: string, port: number) {
-    fs.writeFileSync(
-      path.join(workDir, "Dockerfile"),
-      `FROM nginx:alpine\nRUN echo "<h1>Mini-Dokploy Live: ${name}</h1>" > /usr/share/nginx/html/index.html\nEXPOSE ${port}\n`
-    );
   }
 }
 

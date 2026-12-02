@@ -237,7 +237,7 @@ export default function DeploymentDetail() {
             <span>Swarm Service Tasks</span>
           </div>
           <p className="text-xs font-mono text-slate-200 mt-1">
-            Replicas: {swarmInspect?.replicas ?? 1} / 1
+            Replicas: {swarmInspect?.replicas ?? "unknown"} / 1
           </p>
           <p className="text-[11px] text-slate-500 font-mono mt-0.5 truncate" title={deployment.dockerServiceId || "Pending"}>
             ID: {deployment.dockerServiceId || "orchestrating..."}

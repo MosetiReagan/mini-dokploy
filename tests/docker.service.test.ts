@@ -46,28 +46,47 @@ describe("DockerService & Traefik Label Engine", () => {
     expect(subdomain).not.toContain(" ");
   });
 
-  it("handles mock Swarm service creation when daemon is not present", async () => {
+  it("rejects deployment when the Docker daemon is unavailable", async () => {
     const unavailableDocker = {
       info: vi.fn().mockRejectedValue(new Error("Docker daemon unavailable")),
     } as unknown as Docker;
     const service = new DockerService(unavailableDocker);
-    const serviceId = await service.createService({
+    await expect(service.createService({
       deploymentId: "dep_test_123",
       name: "test-app",
       imageTag: "mini-dokploy/test-app:latest",
       subdomain: "app-test-123.127.0.0.1.sslip.io",
       exposedPort: 80,
-    });
+    })).rejects.toThrow("Docker daemon is unavailable");
 
     expect(unavailableDocker.info).toHaveBeenCalledOnce();
-    expect(serviceId).toBe("mock-srv-dokploy-dep_test_123");
   });
 
-  it("retrieves inspect details for a Swarm service", async () => {
+  it("does not report legacy simulated services as running", async () => {
     const details = await dockerService.getServiceDetails("mock-srv-dokploy-12345");
     expect(details.id).toBe("mock-srv-dokploy-12345");
-    expect(details.replicas).toBe(1);
-    expect(details.tasks).toBeDefined();
-    expect(details.tasks.length).toBeGreaterThan(0);
+    expect(details.error).toContain("no Docker workload");
+    expect(details.replicas).toBeUndefined();
+    expect(details.tasks).toBeUndefined();
   });
+  it("rejects creation when Swarm is inactive", async () => {
+    const docker = {
+      info: vi.fn().mockResolvedValue({ Swarm: { LocalNodeState: "inactive" } }),
+      createService: vi.fn(),
+    } as unknown as Docker;
+    const service = new DockerService(docker);
+    await expect(service.createService({
+      deploymentId: "dep-inactive", name: "app", imageTag: "image:latest",
+      subdomain: "test.local", exposedPort: 80,
+    })).rejects.toThrow("Docker Swarm is not active");
+    expect(docker.createService).not.toHaveBeenCalled();
+  });
+
+  it("does not silently update a legacy simulated deployment", async () => {
+    await expect(dockerService.updateService("mock-srv-legacy", {
+      deploymentId: "dep-legacy", name: "app", imageTag: "image:latest",
+      subdomain: "test.local", exposedPort: 80,
+    })).rejects.toThrow("no Docker workload");
+  });
+
 });

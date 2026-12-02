@@ -60,7 +60,7 @@ else
   npx tsx --import dotenv/config scripts/seed.ts
   echo ""
   echo "⚠️  Docker daemon not detected in PATH on this host."
-  echo "Starting Mini-Dokploy in Local Development Mode with Swarm Simulation..."
+  echo "Starting the control plane for local development; deployments require Docker Swarm."
   echo ""
   echo "  • Control Plane: http://localhost:3000"
   if [ ! -d ".next" ] || [ ! -f "dist/server.cjs" ]; then
