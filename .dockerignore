@@ -1,0 +1,16 @@
+# Keep credentials, repository history and mutable runtime state out of images.
+.git
+.env
+.env.*
+!.env.example
+data
+build_workspace
+node_modules
+.next
+out
+build
+dist
+coverage
+*.log
+*.tsbuildinfo
+.DS_Store
