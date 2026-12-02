@@ -397,10 +397,10 @@ export default function NewDeployment() {
               </Link>
               <button
                 type="submit"
-                disabled={createMutation.isLoading}
+                disabled={createMutation.isPending}
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/30 transition-all disabled:opacity-50"
               >
-                {createMutation.isLoading ? "Starting Deployment..." : "Deploy Service"}
+                {createMutation.isPending ? "Starting Deployment..." : "Deploy Service"}
                 <Rocket className="w-4 h-4" />
               </button>
             </div>

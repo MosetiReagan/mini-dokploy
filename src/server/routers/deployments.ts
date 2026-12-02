@@ -59,8 +59,8 @@ export const deploymentRouter = router({
           .default("./Dockerfile"),
         branch: z.string().default("main"),
         exposedPort: z.number().int().min(1).max(65535).default(80),
-        customLabels: z.record(z.string()).optional(),
-        envVars: z.record(z.string()).optional(),
+        customLabels: z.record(z.string(), z.string()).optional(),
+        envVars: z.record(z.string(), z.string()).optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {

@@ -227,7 +227,7 @@ export default function Dashboard() {
                   </Link>
 
                   <button
-                    disabled={redeployMutation.isLoading && actionId === dep.id}
+                    disabled={redeployMutation.isPending && actionId === dep.id}
                     onClick={() => {
                       setActionId(dep.id);
                       redeployMutation.mutate({ id: dep.id });
@@ -237,14 +237,14 @@ export default function Dashboard() {
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 text-slate-400 ${
-                        redeployMutation.isLoading && actionId === dep.id ? "animate-spin text-blue-400" : ""
+                        redeployMutation.isPending && actionId === dep.id ? "animate-spin text-blue-400" : ""
                       }`}
                     />
                     Redeploy
                   </button>
 
                   <button
-                    disabled={removeMutation.isLoading && actionId === dep.id}
+                    disabled={removeMutation.isPending && actionId === dep.id}
                     onClick={() => {
                       if (confirm(`Are you sure you want to stop and remove deployment '${dep.name}'?`)) {
                         setActionId(dep.id);

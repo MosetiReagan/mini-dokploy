@@ -74,10 +74,10 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loginMutation.isLoading}
+              disabled={loginMutation.isPending}
               className="w-full flex justify-center items-center gap-2 py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-md shadow-blue-600/20 disabled:opacity-50"
             >
-              {loginMutation.isLoading ? "Signing in..." : "Sign in"}
+              {loginMutation.isPending ? "Signing in..." : "Sign in"}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

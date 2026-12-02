@@ -153,7 +153,7 @@ export default function DeploymentDetail() {
         {/* Action Buttons */}
         <div className="flex items-center space-x-2">
           <button
-            disabled={isActionLoading || redeployMutation.isLoading}
+            disabled={isActionLoading || redeployMutation.isPending}
             onClick={() => {
               setIsActionLoading(true);
               redeployMutation.mutate({ id: deployment.id });
@@ -162,7 +162,7 @@ export default function DeploymentDetail() {
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${
-                isActionLoading || redeployMutation.isLoading ? "animate-spin text-blue-400" : ""
+                isActionLoading || redeployMutation.isPending ? "animate-spin text-blue-400" : ""
               }`}
             />
             Redeploy (start-first)
@@ -174,7 +174,7 @@ export default function DeploymentDetail() {
                 removeMutation.mutate({ id: deployment.id });
               }
             }}
-            disabled={removeMutation.isLoading}
+            disabled={removeMutation.isPending}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-950/30 hover:bg-rose-900/50 text-rose-300 border border-rose-800/40 transition-colors disabled:opacity-50"
           >
             <Trash2 className="w-3.5 h-3.5" />

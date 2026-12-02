@@ -95,10 +95,10 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              disabled={registerMutation.isLoading}
+              disabled={registerMutation.isPending}
               className="w-full flex justify-center items-center gap-2 py-2.5 px-4 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-md shadow-blue-600/20 disabled:opacity-50"
             >
-              {registerMutation.isLoading ? "Creating account..." : "Sign up"}
+              {registerMutation.isPending ? "Creating account..." : "Sign up"}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
