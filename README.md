@@ -21,6 +21,13 @@ chmod 600 .env
 
 For an existing installation that still has the old demo administrator, set `ROTATE_LEGACY_ADMIN=true` and provide the new email and password in `.env`, then run `./up.sh` once. The migration updates that account and revokes its sessions. Set `ROTATE_LEGACY_ADMIN=false` and remove the bootstrap password from `.env` after the migration. If the account was exposed to an untrusted network, also review deployment history and rotate any other credentials that may have been accessible.
 
+
+Self-registration is disabled by default. Use the bootstrapped administrator to
+operate a private installation. Setting `ALLOW_REGISTRATION=true` on the control plane explicitly
+allows new accounts (for Swarm, run `ALLOW_REGISTRATION=true ./up.sh`); enable it only for trusted users because deployment access
+can build and run containers through the host Docker daemon. The control plane
+is not a sandbox for untrusted tenants.
+
 ---
 
 ## 🏗️ Architecture

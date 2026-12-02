@@ -17,6 +17,13 @@ export const authRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      if (process.env.ALLOW_REGISTRATION !== "true") {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Self-registration is disabled. Contact the administrator.",
+        });
+      }
+
       const existing = db
         .select()
         .from(users)

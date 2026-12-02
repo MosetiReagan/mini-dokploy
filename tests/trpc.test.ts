@@ -1,11 +1,35 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { appRouter } from "../src/server/trpc/root";
 import { db } from "../src/server/db";
 import { users } from "../src/server/db/schema";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 
+vi.mock("../src/server/services/build.service", () => ({
+  buildService: { executeBuild: vi.fn().mockResolvedValue(undefined) },
+}));
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("Registration access policy", () => {
+  it.each([undefined, "false", "TRUE"])("rejects registration unless explicitly enabled (%s)", async (value) => {
+    vi.stubEnv("ALLOW_REGISTRATION", value);
+    const setHeader = vi.fn();
+    const caller = appRouter.createCaller({
+      req: { headers: {} } as any,
+      res: { setHeader } as any,
+      user: null,
+    });
+    await expect(caller.auth.register({
+      email: `closed-${crypto.randomUUID()}@example.com`,
+      password: "strongpassword123",
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(setHeader).not.toHaveBeenCalled();
+  });
+});
+
 describe("tRPC End-to-End Procedure Testing", () => {
+  beforeEach(() => vi.stubEnv("ALLOW_REGISTRATION", "true"));
   const testEmail = `trpc_user_${Date.now()}@example.com`;
   let sessionToken = "";
   let createdDeploymentId = "";

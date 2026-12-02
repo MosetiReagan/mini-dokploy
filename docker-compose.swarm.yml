@@ -42,6 +42,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
+      - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
       - DATABASE_URL=/data/mini-dokploy.db
       - DOCKER_SOCKET=/var/run/docker.sock
       - TRAEFIK_NETWORK=mini-dokploy-net
