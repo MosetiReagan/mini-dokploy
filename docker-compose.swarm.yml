@@ -3,6 +3,12 @@ version: "3.8"
 networks:
   mini-dokploy-net:
     external: true
+  docker-api-readonly:
+    driver: overlay
+    internal: true
+  docker-api-control:
+    driver: overlay
+    internal: true
 
 volumes:
   mini-dokploy-data:
@@ -14,6 +20,7 @@ services:
     image: traefik:v3.1
     command:
       - "--providers.swarm=true"
+      - "--providers.swarm.endpoint=tcp://docker-socket-proxy-ro:2375"
       - "--providers.swarm.exposedbydefault=false"
       - "--providers.swarm.network=mini-dokploy-net"
       - "--entrypoints.web.address=:80"
@@ -22,10 +29,87 @@ services:
       - target: 80
         published: 80
         mode: host
+    networks:
+      - mini-dokploy-net
+      - docker-api-readonly
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  # Traefik receives read-only access to the Swarm metadata it needs for routing.
+  docker-socket-proxy-ro:
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      POST: "0"
+      AUTH: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      CONFIGS: "0"
+      CONTAINERS: "0"
+      DISTRIBUTION: "0"
+      EXEC: "0"
+      GRPC: "0"
+      IMAGES: "0"
+      INFO: "1"
+      NETWORKS: "1"
+      NODES: "1"
+      PLUGINS: "0"
+      SECRETS: "0"
+      SERVICES: "1"
+      SESSION: "0"
+      SWARM: "1"
+      SYSTEM: "0"
+      TASKS: "1"
+      VOLUMES: "0"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
-      - mini-dokploy-net
+      - docker-api-readonly
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  # Only the control plane joins this write-capable, internal network. Workload
+  # services stay on mini-dokploy-net and cannot reach this proxy.
+  docker-socket-proxy-control:
+    image: tecnativa/docker-socket-proxy:3.4
+    environment:
+      POST: "1"
+      AUTH: "0"
+      BUILD: "1"
+      COMMIT: "0"
+      CONFIGS: "0"
+      CONTAINERS: "0"
+      DISTRIBUTION: "0"
+      EXEC: "0"
+      GRPC: "0"
+      IMAGES: "1"
+      INFO: "1"
+      NETWORKS: "0"
+      NODES: "0"
+      PLUGINS: "0"
+      SECRETS: "0"
+      SERVICES: "1"
+      SESSION: "1"
+      SWARM: "0"
+      SYSTEM: "0"
+      TASKS: "1"
+      VOLUMES: "0"
+      EVENTS: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api-control
     deploy:
       mode: replicated
       replicas: 1
@@ -43,7 +127,7 @@ services:
       - PORT=3000
       - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
       - DATABASE_URL=/data/mini-dokploy.db
-      - DOCKER_SOCKET=/var/run/docker.sock
+      - DOCKER_HOST=tcp://docker-socket-proxy-control:2375
       - TRAEFIK_NETWORK=mini-dokploy-net
       - SSIP_HOST_SUFFIX=127.0.0.1.sslip.io
     ports:
@@ -51,10 +135,10 @@ services:
         published: 3000
         mode: host
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
       - mini-dokploy-data:/data
     networks:
       - mini-dokploy-net
+      - docker-api-control
     deploy:
       mode: replicated
       replicas: 1

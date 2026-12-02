@@ -1,8 +1,33 @@
 import { describe, it, expect, vi } from "vitest";
 import Docker from "dockerode";
-import { DockerService, dockerService } from "../src/server/services/docker.service";
+import {
+  DockerService,
+  dockerOptionsFromEnvironment,
+  dockerService,
+} from "../src/server/services/docker.service";
 
 describe("DockerService & Traefik Label Engine", () => {
+  it("uses the private Docker API proxy when DOCKER_HOST is configured", () => {
+    expect(dockerOptionsFromEnvironment({ DOCKER_HOST: "tcp://docker-socket-proxy-control:2375" })).toEqual({
+      host: "docker-socket-proxy-control",
+      port: 2375,
+      protocol: "http",
+    });
+  });
+
+  it("keeps the local Unix socket fallback for development", () => {
+    expect(dockerOptionsFromEnvironment({ DOCKER_SOCKET: "/tmp/docker.sock" })).toEqual({
+      socketPath: "/tmp/docker.sock",
+    });
+  });
+
+  it("rejects non-TCP or credential-bearing Docker proxy endpoints", () => {
+    expect(() => dockerOptionsFromEnvironment({ DOCKER_HOST: "tcp://user:pass@docker-proxy:2375" }))
+      .toThrow("DOCKER_HOST must be a valid tcp:// endpoint");
+    expect(() => dockerOptionsFromEnvironment({ DOCKER_HOST: "unix:///var/run/docker.sock" }))
+      .toThrow("DOCKER_HOST must be a valid tcp:// endpoint");
+  });
+
   it("generates deterministic Traefik routing labels", () => {
     const labels = dockerService.generateTraefikLabels({
       serviceName: "dokploy-app-1",

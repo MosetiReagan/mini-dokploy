@@ -50,7 +50,10 @@ flowchart TD
         tRPC --> DockerSvc["Docker Swarm Service Manager"]
         BuildSvc -->|"Stream Telemetry"| LogSvc["Log Service & SQLite Outbox"]
         LogSvc -->|"Broadcast Events"| WS
-        DockerSvc -->|"dockerode / swarm API"| DockerDaemon[("Docker Daemon Socket /var/run/docker.sock")]
+        DockerSvc -->|"filtered build and Swarm API"| ControlProxy["Internal Docker API Proxy"]
+        ControlProxy --> DockerDaemon[("Docker Daemon Socket /var/run/docker.sock")]
+        Ingress -->|"read-only Swarm metadata"| RoutingProxy["Internal Read-only Docker API Proxy"]
+        RoutingProxy --> DockerDaemon
     end
 ```
 
@@ -100,6 +103,9 @@ flowchart TD
    - `dockerfilePath` is strictly validated to ensure it never resolves outside the isolated workspace boundary. Absolute paths (`/etc/passwd`) and relative traversals (`../../`) are rejected before execution.
 3. **Multi-Tenant Ownership Verification**:
    - tRPC protected procedures enforce tenant boundaries: users can only query, redeploy, view logs, or delete deployments belonging to their session.
+4. **Filtered Docker API Access**:
+   - Traefik receives read-only API access through a socket proxy. The control plane uses a separate internal proxy limited to image builds and the Swarm operations it needs; neither proxy publishes a host port or joins the workload overlay.
+   - Keep deployed services off the internal Docker API networks. Docker Swarm service creation and arbitrary Dockerfile builds still carry host-level risk, so Mini-Dokploy is intended for trusted operators and workloads, not as a security sandbox for untrusted tenants.
 
 ---
 

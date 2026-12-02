@@ -1,6 +1,39 @@
 import Docker from "dockerode";
 import { logService } from "./log.service";
 
+export function dockerOptionsFromEnvironment(env: NodeJS.ProcessEnv = process.env) {
+  const endpoint = env.DOCKER_HOST?.trim();
+  if (!endpoint) {
+    return { socketPath: env.DOCKER_SOCKET || "/var/run/docker.sock" };
+  }
+
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error("DOCKER_HOST must be a valid tcp:// endpoint.");
+  }
+
+  if (
+    url.protocol !== "tcp:" ||
+    !url.hostname ||
+    (url.pathname !== "/" && url.pathname !== "") ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error("DOCKER_HOST must be a valid tcp:// endpoint without credentials or a path.");
+  }
+
+  const port = Number(url.port || 2375);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("DOCKER_HOST must include a valid TCP port.");
+  }
+
+  return { host: url.hostname, port, protocol: "http" as const };
+}
+
 export interface TraefikLabelOptions {
   serviceName: string;
   subdomain: string;
@@ -26,8 +59,7 @@ export class DockerService {
   private isDaemonAvailable: boolean | null = null;
 
   constructor(docker?: Docker) {
-    const socketPath = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
-    this.docker = docker ?? new Docker({ socketPath });
+    this.docker = docker ?? new Docker(dockerOptionsFromEnvironment());
     this.networkName = process.env.TRAEFIK_NETWORK || "mini-dokploy-net";
     this.sslipSuffix = process.env.SSIP_HOST_SUFFIX || "127.0.0.1.sslip.io";
   }
