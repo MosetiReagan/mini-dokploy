@@ -4,6 +4,7 @@ import { db } from "../src/server/db";
 import { users } from "../src/server/db/schema";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
+import { getUserFromSession } from "../src/server/auth/session";
 
 vi.mock("../src/server/services/build.service", () => ({
   buildService: { executeBuild: vi.fn().mockResolvedValue(undefined) },
@@ -57,6 +58,7 @@ describe("tRPC End-to-End Procedure Testing", () => {
     expect(result.id).toBeDefined();
     expect(result.email).toBe(testEmail);
     expect(setCookieHeader).toContain("mini_dokploy_session=");
+    sessionToken = setCookieHeader.split(";")[0].split("=")[1];
   });
 
   it("authenticates and creates an isolated deployment", async () => {
@@ -102,4 +104,16 @@ describe("tRPC End-to-End Procedure Testing", () => {
     expect(fetched.exposedPort).toBe(3000);
     expect(fetched.envVarsJson).toContain("DATABASE_URL");
   });
+  it("revokes the server-side session on logout", async () => {
+    const user = db.select().from(users).where(eq(users.email, testEmail)).get()!;
+    const caller = appRouter.createCaller({
+      req: { headers: { cookie: `mini_dokploy_session=${sessionToken}` } } as any,
+      res: { setHeader: vi.fn() } as any,
+      user,
+    });
+    expect(await getUserFromSession(sessionToken)).not.toBeNull();
+    await caller.auth.logout();
+    expect(await getUserFromSession(sessionToken)).toBeNull();
+  });
+
 });

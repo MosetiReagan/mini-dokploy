@@ -43,6 +43,10 @@ export async function getUserFromSession(token: string | undefined): Promise<Use
   }
 }
 
+export function revokeSession(token: string | undefined): void {
+  if (token) db.delete(sessions).where(eq(sessions.token, token)).run();
+}
+
 export function parseCookies(req: IncomingMessage): Record<string, string> {
   const list: Record<string, string> = {};
   const cookieHeader = req.headers.cookie;

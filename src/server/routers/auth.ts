@@ -5,7 +5,7 @@ import crypto from "crypto";
 import { db } from "../db";
 import { users } from "../db/schema";
 import { eq } from "drizzle-orm";
-import { createSession, setSessionCookie, clearSessionCookie } from "../auth/session";
+import { createSession, setSessionCookie, clearSessionCookie, parseCookies, revokeSession, SESSION_COOKIE_NAME } from "../auth/session";
 import { TRPCError } from "@trpc/server";
 
 export const authRouter = router({
@@ -109,6 +109,7 @@ export const authRouter = router({
   }),
 
   logout: protectedProcedure.mutation(({ ctx }) => {
+    revokeSession(parseCookies(ctx.req)[SESSION_COOKIE_NAME]);
     clearSessionCookie(ctx.res);
     return { success: true };
   }),
