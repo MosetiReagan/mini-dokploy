@@ -25,9 +25,9 @@ export class DockerService {
   private sslipSuffix: string;
   private isDaemonAvailable: boolean | null = null;
 
-  constructor() {
+  constructor(docker?: Docker) {
     const socketPath = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
-    this.docker = new Docker({ socketPath });
+    this.docker = docker ?? new Docker({ socketPath });
     this.networkName = process.env.TRAEFIK_NETWORK || "mini-dokploy-net";
     this.sslipSuffix = process.env.SSIP_HOST_SUFFIX || "127.0.0.1.sslip.io";
   }

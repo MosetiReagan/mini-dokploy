@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { dockerService } from "../src/server/services/docker.service";
+import { describe, it, expect, vi } from "vitest";
+import Docker from "dockerode";
+import { DockerService, dockerService } from "../src/server/services/docker.service";
 
 describe("DockerService & Traefik Label Engine", () => {
   it("generates deterministic Traefik routing labels", () => {
@@ -46,7 +47,11 @@ describe("DockerService & Traefik Label Engine", () => {
   });
 
   it("handles mock Swarm service creation when daemon is not present", async () => {
-    const serviceId = await dockerService.createService({
+    const unavailableDocker = {
+      info: vi.fn().mockRejectedValue(new Error("Docker daemon unavailable")),
+    } as unknown as Docker;
+    const service = new DockerService(unavailableDocker);
+    const serviceId = await service.createService({
       deploymentId: "dep_test_123",
       name: "test-app",
       imageTag: "mini-dokploy/test-app:latest",
@@ -54,7 +59,8 @@ describe("DockerService & Traefik Label Engine", () => {
       exposedPort: 80,
     });
 
-    expect(serviceId).toContain("dokploy-");
+    expect(unavailableDocker.info).toHaveBeenCalledOnce();
+    expect(serviceId).toBe("mock-srv-dokploy-dep_test_123");
   });
 
   it("retrieves inspect details for a Swarm service", async () => {
