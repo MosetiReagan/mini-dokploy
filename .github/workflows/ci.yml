@@ -23,3 +23,31 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  container:
+    name: Build and smoke-test the container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag mini-dokploy:ci .
+      - name: Start a fresh control plane
+        run: |
+          docker run --detach --name mini-dokploy-ci \
+            --publish 127.0.0.1:3000:3000 \
+            --env BOOTSTRAP_ADMIN_EMAIL=ci-admin@example.com \
+            --env BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 24)" \
+            mini-dokploy:ci
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/login > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Collect container logs
+        if: failure()
+        run: docker logs mini-dokploy-ci
+      - name: Remove the test container
+        if: always()
+        run: docker container rm --force mini-dokploy-ci || true
