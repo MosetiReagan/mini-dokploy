@@ -13,10 +13,9 @@ services:
   traefik:
     image: traefik:v3.1
     command:
-      - "--providers.docker=true"
-      - "--providers.docker.swarmmode=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--providers.docker.network=mini-dokploy-net"
+      - "--providers.swarm=true"
+      - "--providers.swarm.exposedbydefault=false"
+      - "--providers.swarm.network=mini-dokploy-net"
       - "--entrypoints.web.address=:80"
       - "--log.level=INFO"
     ports:
