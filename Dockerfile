@@ -15,7 +15,7 @@ COPY package*.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+RUN npm run build && mkdir -p public
 
 # Runner stage
 FROM node:20-bookworm-slim AS runner
